@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tie Sheet Maker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Tie Sheet Maker</h1>
+  <input id="title" placeholder="Tournament name (printed on every sheet)" aria-label="Tournament name">
+</header>
+
+<section id="upload">
+  <label id="drop">
+    <strong>Choose an Excel file</strong>
+    <span>or drop it here (.xlsx, .xls, .csv)</span>
+    <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv,.ods">
+  </label>
+  <button id="template" class="link">Download a sample Excel file</button>
+  <p id="error" role="alert"></p>
+</section>
+
+<section id="setup" hidden>
+  <p id="fileinfo"></p>
+  <div class="fields">
+    <label id="sheetField">Sheet <select id="sheet"></select></label>
+    <label>Headings are in <select id="headerRow"></select></label>
+    <label>Player name <select id="nameCol"></select></label>
+    <label>Club / team <select id="clubCol"></select></label>
+  </div>
+  <fieldset><legend>Make a separate tie sheet for each</legend><div id="cats"></div></fieldset>
+  <label class="check"><input type="checkbox" id="separate" checked> Keep players from the same club apart in early rounds</label>
+  <p id="summary"></p>
+  <p id="warn"></p>
+  <button id="generate" class="primary">Make random tie sheets</button>
+</section>
+
+<section id="result" hidden>
+  <div class="bar">
+    <select id="show" aria-label="Category"></select>
+    <button id="excel" class="primary">Download Excel</button>
+    <button id="print">Print / save PDF</button>
+    <button id="reshuffle">Draw again</button>
+    <span class="hint">Click a player to mark them as the winner. Click again to undo.</span>
+  </div>
+  <div id="sheets"></div>
+</section>
+
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/exceljs.min.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
