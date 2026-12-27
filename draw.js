@@ -72,6 +72,51 @@
     if (undo) delete draw.winners[key]; else draw.winners[key] = side;
   }
 
+  /* Everyone plays everyone, using the circle method: the first place stays put and the rest rotate.
+     Matches hold indexes into players; rest = the player sitting out when the number is odd. */
+  function makeLeague(players, legs) {
+    const ring = shuffle(players.map((_, i) => i)), rounds = [];
+    if (ring.length < 2) return rounds;
+    if (ring.length % 2) ring.push(null);
+    const n = ring.length;
+    for (let r = 0; r < n - 1; r++) {
+      const round = { matches: [], rest: null };
+      for (let i = 0; i < n / 2; i++) {
+        const a = ring[i], b = ring[n - 1 - i];
+        if (a === null || b === null) round.rest = a === null ? b : a;
+        else round.matches.push((i ? i : r) % 2 ? [b, a] : [a, b]);
+      }
+      rounds.push(round);
+      ring.splice(1, 0, ring.pop());
+    }
+    if (legs === 2) rounds.push(...rounds.map(r => ({ rest: r.rest, matches: r.matches.map(([a, b]) => [b, a]) })));
+    return rounds;
+  }
+
+  // scores: {"round-match": [text, text]} as typed; null until both sides are valid.
+  function readScore(pair) {
+    if (!pair || pair.some(v => String(v).trim() === '')) return null;
+    const s = pair.map(Number);
+    return s.every(v => Number.isFinite(v) && v >= 0) ? s : null;
+  }
+  function standings(league) {
+    const rows = league.players.map(player => ({ player, played: 0, won: 0, drawn: 0, lost: 0, scored: 0, conceded: 0, diff: 0, points: 0 }));
+    league.rounds.forEach((round, r) => round.matches.forEach((pair, m) => {
+      const s = readScore(league.scores[r + '-' + m]);
+      if (!s) return;
+      pair.forEach((p, side) => {
+        const row = rows[p], us = s[side], them = s[1 - side];
+        row.played++; row.scored += us; row.conceded += them;
+        if (us > them) { row.won++; row.points += league.winPoints; }
+        else if (us === them) { row.drawn++; row.points += league.drawPoints; }
+        else row.lost++;
+      });
+    }));
+    rows.forEach(r => { r.diff = r.scored - r.conceded; });
+    return rows.sort((a, b) => b.points - a.points || b.diff - a.diff || b.scored - a.scored ||
+      a.player.name.localeCompare(b.player.name, undefined, { numeric: true }));
+  }
+
   function roundName(slotsInRound) {
     return { 1: 'Winner', 2: 'Final', 4: 'Semi-final', 8: 'Quarter-final' }[slotsInRound] || 'Round of ' + slotsInRound;
   }
@@ -142,6 +187,6 @@
     return { categories, skipped, duplicates };
   }
 
-  const api = { makeDraw, resolve, setWinner, roundName, findHeader, toRecords, guessColumns, buildEntries, clean };
+  const api = { makeDraw, resolve, setWinner, makeLeague, readScore, standings, roundName, findHeader, toRecords, guessColumns, buildEntries, clean };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Draw = api;
 })(this);

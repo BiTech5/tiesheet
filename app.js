@@ -87,6 +87,9 @@ function readSheet(headerRow) {
 }
 
 function summarise() {
+  const league = $('format').value === 'league';
+  document.querySelectorAll('.league').forEach(e => { e.hidden = !league; });
+  $('separateField').hidden = league;
   if (!table.records.length || !$('nameCol').value) {
     built = null; $('summary').textContent = 'No players found on this sheet.'; $('warn').textContent = '';
     $('generate').disabled = true; return;
@@ -103,31 +106,48 @@ function summarise() {
   if (built.skipped) w.push(built.skipped + ' row(s) have no player name and will be left out.');
   if (built.duplicates.length) w.push('Entered more than once in the same category: ' + built.duplicates.slice(0, 8).join(', ') + (built.duplicates.length > 8 ? '…' : '') + '. They will be drawn each time they appear.');
   if (ones.length) w.push('Only one player, so no matches: ' + ones.slice(0, 8).map(c => c.name).join(', ') + (ones.length > 8 ? '…' : '') + '.');
+  const big = league ? cs.filter(c => c.players.length > 20) : [];
+  if (big.length) w.push('A league this big needs a lot of matches: ' + big.slice(0, 8).map(c => c.name + ' (' + c.players.length * (c.players.length - 1) / 2 * $('legs').value + ' matches)').join(', ') + (big.length > 8 ? '…' : '') + '.');
   $('warn').textContent = w.join('\n');
   $('generate').disabled = !total;
 }
 $('sheet').onchange = () => readSheet();
 $('headerRow').onchange = e => readSheet(+e.target.value);
-$('nameCol').onchange = $('clubCol').onchange = $('cats').onchange = summarise;
+$('nameCol').onchange = $('clubCol').onchange = $('cats').onchange = $('format').onchange = $('legs').onchange = summarise;
 
 const newDraw = (name, players, separate) => ({ name, players, separate, slots: Draw.makeDraw(players, separate), winners: {} });
-const okToReplace = list => !list.some(d => Object.keys(d.winners).length) || confirm('This replaces the current draw and the winners you marked. Continue?');
+const newLeague = (name, players, o) => ({
+  name, players, format: 'league', legs: o.legs, winPoints: o.winPoints, drawPoints: o.drawPoints,
+  rounds: Draw.makeLeague(players, o.legs), scores: {}
+});
+const isLeague = d => d.format === 'league';
+const hasResults = d => Object.keys(isLeague(d) ? d.scores : d.winners).length > 0;
+const points = (id, fallback) => { const v = $(id).valueAsNumber; return v >= 0 ? v : fallback; };
+const okToReplace = list => !list.some(hasResults) || confirm('This replaces the current draw and the results you entered. Continue?');
 
 $('generate').onclick = () => {
   if (!okToReplace(draws)) return;
-  draws = built.categories.map(c => newDraw(c.name, c.players, $('separate').checked));
+  const o = { legs: +$('legs').value, winPoints: points('winPoints', 3), drawPoints: points('drawPoints', 1) };
+  draws = built.categories.map(c => $('format').value === 'league'
+    ? newLeague(c.name, c.players, o) : newDraw(c.name, c.players, $('separate').checked));
   showResult('all'); save();
   $('result').scrollIntoView({ behavior: 'smooth' });
 };
 $('reshuffle').onclick = () => {
   const v = $('show').value, idx = v === 'all' ? draws.map((_, i) => i) : [+v];
   if (!okToReplace(idx.map(i => draws[i]))) return;
-  idx.forEach(i => { draws[i] = newDraw(draws[i].name, draws[i].players, draws[i].separate); });
+  idx.forEach(i => {
+    const d = draws[i];
+    draws[i] = isLeague(d) ? newLeague(d.name, d.players, d) : newDraw(d.name, d.players, d.separate);
+  });
   render(); save();
 };
 function showResult(v) {
   $('result').hidden = !draws.length;
   $('show').replaceChildren(new Option('All tie sheets (' + draws.length + ')', 'all'), ...draws.map((d, i) => new Option(d.name + ' (' + d.players.length + ')', i)));
+  $('hint').textContent = draws.some(isLeague)
+    ? 'Type both scores and the standings update.'
+    : 'Click a player to mark them as the winner. Click again to undo.';
   $('show').value = v; render();
 }
 $('show').onchange = () => render();
@@ -144,6 +164,47 @@ function slotWidth(d) {
   return Math.min(340, Math.max(160, Math.ceil(w) + 24));
 }
 
+const STANDINGS = [['Played', 'played'], ['Won', 'won'], ['Drawn', 'drawn'], ['Lost', 'lost'], ['For', 'scored'], ['Against', 'conceded'], ['Diff', 'diff'], ['Points', 'points']];
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const tidy = n => Math.round(n * 1000) / 1000;
+const playerLabel = p => [p.name, ...(p.club ? [' ', el('small', { textContent: p.club })] : [])];
+
+function standingsTable(d) {
+  const row = (tag, cells) => el('tr', {}, ...cells.map(c => el(tag, {}, ...[].concat(c))));
+  return el('table', { className: 'standings' },
+    el('thead', {}, row('th', ['#', 'Player', ...STANDINGS.map(([h]) => h)])),
+    el('tbody', {}, ...Draw.standings(d).map((s, i) => row('td', [i + 1 + '', playerLabel(s.player), ...STANDINGS.map(([, k]) => tidy(s[k]) + '')]))));
+}
+function leagueInto(box, d) {
+  const total = d.rounds.reduce((s, r) => s + r.matches.length, 0);
+  let table = standingsTable(d), no = 0;
+  box.append(
+    el('p', { className: 'meta', textContent: [plural(d.players.length, 'player', 'players'), plural(total, 'match', 'matches'), plural(d.rounds.length, 'round', 'rounds')].join(', ') }),
+    table,
+    el('p', { className: 'meta', textContent: 'Win ' + d.winPoints + ', draw ' + d.drawPoints + '. Level on points: difference, then scored.' }));
+  const list = el('div', { className: 'fixtures' });
+  d.rounds.forEach((round, r) => {
+    const card = el('div', { className: 'fixture-round' }, el('h3', { textContent: 'Round ' + (r + 1) }));
+    round.matches.forEach((pair, m) => {
+      const key = r + '-' + m, [a, b] = pair.map(p => d.players[p]), saved = d.scores[key] || ['', ''];
+      const inputs = [a, b].map((p, side) => el('input', { type: 'number', min: 0, step: 'any', value: saved[side], ariaLabel: 'Match ' + (no + 1) + ', score for ' + p.name }));
+      inputs.forEach(input => {
+        input.oninput = () => {
+          const v = inputs.map(x => x.value);
+          if (v.some(Boolean)) d.scores[key] = v; else delete d.scores[key];
+          save();
+          const fresh = standingsTable(d); table.replaceWith(fresh); table = fresh;
+        };
+      });
+      card.append(el('div', { className: 'fixture' }, el('span', { className: 'no', textContent: ++no }),
+        el('span', { className: 'home' }, ...playerLabel(a)), inputs[0], '–', inputs[1], el('span', {}, ...playerLabel(b))));
+    });
+    if (round.rest !== null) card.append(el('p', { className: 'meta', textContent: 'Rests: ' + d.players[round.rest].name }));
+    list.append(card);
+  });
+  box.append(list);
+}
+
 function sheetFor(i) {
   const d = draws[i], n = d.players.length;
   const box = el('section', { className: 'sheet' },
@@ -154,6 +215,7 @@ function sheetFor(i) {
       el('p', { textContent: d.players[0].name + (d.players[0].club ? ' (' + d.players[0].club + ')' : '') }));
     return box;
   }
+  if (isLeague(d)) { leagueInto(box, d); return box; }
   const { rounds, matches } = Draw.resolve(d), byes = d.slots.length - n;
   box.append(el('p', { className: 'meta', textContent: n + ' players, ' + matches.length + (matches.length === 1 ? ' match' : ' matches') + (byes ? ', ' + byes + (byes === 1 ? ' bye' : ' byes') : '') }));
   const W = slotWidth(d), GAP = 28, H = 24, TOP = 26, STEP = 30;
@@ -217,16 +279,41 @@ function sheetName(name, used) {
     if (!used.has(s.toLowerCase()) && s.toLowerCase() !== 'history') { used.add(s.toLowerCase()); return s; }
   }
 }
+function leagueWorksheet(ws, d, label, line) {
+  const border = { top: line, bottom: line, left: line, right: line };
+  const write = (row, values, bold) => values.forEach((v, i) => {
+    const c = ws.getCell(row, i + 1);
+    c.value = v; c.border = border; c.font = { bold }; c.alignment = { shrinkToFit: true };
+  });
+  const width = Math.min(45, Math.max(16, ...d.players.map(p => label(p).length + 3)));
+  [7, width, 10, 10, width, 9, 9, 9, 9, 9].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  let y = 4;
+  write(y++, ['#', 'Player', ...STANDINGS.map(([h]) => h)], true);
+  Draw.standings(d).forEach((s, i) => write(y++, [i + 1, label(s.player), ...STANDINGS.map(([, k]) => tidy(s[k]))], false));
+  y++;
+  let no = 0;
+  d.rounds.forEach((round, r) => {
+    ws.getCell(y, 1).value = 'Round ' + (r + 1) + (round.rest === null ? '' : ' (rests: ' + d.players[round.rest].name + ')');
+    ws.getCell(y++, 1).font = { bold: true };
+    write(y++, ['Match', 'Player', 'Score', 'Score', 'Player'], true);
+    round.matches.forEach(([a, b], m) => {
+      const s = Draw.readScore(d.scores[r + '-' + m]) || [null, null];
+      write(y++, [++no, label(d.players[a]), s[0], s[1], label(d.players[b])], false);
+    });
+    y++;
+  });
+}
 function buildWorkbook() {
   const wb = new ExcelJS.Workbook(), used = new Set(), line = { style: 'thin', color: { argb: 'FF444444' } };
   for (const d of draws) {
     const ws = wb.addWorksheet(sheetName(d.name, used), {
       views: [{ showGridLines: false }],
-      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: d.slots.length > 64 ? 0 : 1, horizontalCentered: true }
+      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: isLeague(d) || d.slots.length > 64 ? 0 : 1, horizontalCentered: true }
     });
-    ws.getCell(1, 1).value = $('title').value || 'Tie sheet'; ws.getCell(1, 1).font = { bold: true, size: 16 };
+    ws.getCell(1, 1).value = $('title').value || (isLeague(d) ? 'League' : 'Tie sheet'); ws.getCell(1, 1).font = { bold: true, size: 16 };
     ws.getCell(2, 1).value = d.name + ' (' + d.players.length + (d.players.length === 1 ? ' player)' : ' players)'); ws.getCell(2, 1).font = { bold: true, size: 12 };
     const label = p => p.name + (p.club ? ' (' + p.club + ')' : '');
+    if (isLeague(d) && d.players.length > 1) { leagueWorksheet(ws, d, label, line); continue; }
     const width = Math.min(45, Math.max(16, ...d.players.map(p => label(p).length + 3)));
     const rounds = d.players.length > 1 ? Draw.resolve(d).rounds : [[{ player: d.players[0] }]];
     const rowOf = (r, k) => 6 + 2 ** (r + 1) * k + 2 ** r - 1;
@@ -237,7 +324,7 @@ function buildWorkbook() {
         const c = ws.getCell(rowOf(r, k), r + 1), upper = slots.length > 1 && !(k & 1);
         c.value = s.bye ? 'BYE' : s.player ? label(s.player) : 'M' + s.from;
         c.alignment = { vertical: 'bottom', shrinkToFit: true };
-        c.font = { size: 11, bold: !!s.player && (r > 0 || d.winners[r + '-' + (k >> 1)] === (k & 1)), color: { argb: s.player ? 'FF000000' : 'FF888888' } };
+        c.font = { size: 11, bold: !!s.player && (r > 0 || slots.length === 1 || d.winners[r + '-' + (k >> 1)] === (k & 1)), color: { argb: s.player ? 'FF000000' : 'FF888888' } };
         c.border = Object.assign({ bottom: line }, slots.length > 1 && (k & 1) ? { right: line } : {});
         if (upper) for (let y = rowOf(r, k) + 1; y < rowOf(r, k + 1); y++) ws.getCell(y, r + 1).border = { right: line };
       });

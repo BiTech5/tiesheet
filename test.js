@@ -19,6 +19,30 @@ for (const sep of [false, true]) {
   for (let t = 0; t < N; t++) { const s = D.makeDraw(ps, sep); for (let m = 0; m < 8; m += 2) if (!s[m + 1]) c[s[m].name] = (c[s[m].name] || 0) + 1; }
   for (const k in c) assert(Math.abs(c[k] / N - 0.6) < 0.02, 'bye odds uneven ' + JSON.stringify(c));
 }
+// League: every pair meets once per leg, nobody plays twice in a round, rests are shared evenly.
+for (let n = 2; n <= 25; n++) for (const legs of [1, 2]) {
+  const ps = Array.from({ length: n }, (_, i) => ({ name: 'P' + i })), rounds = D.makeLeague(ps, legs), met = {}, rests = {};
+  assert.equal(rounds.length, (n % 2 ? n : n - 1) * legs);
+  for (const r of rounds) {
+    const busy = r.matches.flat().concat(r.rest === null ? [] : [r.rest]);
+    assert.equal(busy.length, n); assert.equal(new Set(busy).size, n);
+    if (r.rest !== null) rests[r.rest] = (rests[r.rest] || 0) + 1;
+    r.matches.forEach(p => { const k = p.join('v'); met[k] = (met[k] || 0) + 1; });
+  }
+  for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+    const ab = met[a + 'v' + b] || 0, ba = met[b + 'v' + a] || 0;
+    assert.equal(ab + ba, legs); if (legs === 2) assert.equal(ab, 1);
+  }
+  if (n % 2) for (let i = 0; i < n; i++) assert.equal(rests[i], legs);
+}
+assert.deepEqual(D.makeLeague([{ name: 'A' }], 1), []);
+{
+  const l = { players: ['A', 'B', 'C'].map(name => ({ name })), winPoints: 3, drawPoints: 1,
+    rounds: [{ matches: [[0, 1]], rest: 2 }, { matches: [[1, 2]], rest: 0 }, { matches: [[2, 0]], rest: 1 }],
+    scores: { '0-0': ['0', '2'], '1-0': ['1', '1'], '2-0': ['3', ''] } };
+  assert.deepEqual(D.standings(l).map(s => [s.player.name, s.played, s.points, s.diff]), [['B', 2, 4, 2], ['C', 1, 1, 0], ['A', 1, 0, -2]]);
+  assert.equal(D.readScore(['-1', '2']), null);
+}
 // Changing a result clears the later ones that depended on it.
 const d = { slots: [1, 2, 3, 4].map(i => ({ name: 'P' + i })), winners: {} };
 D.setWinner(d, 0, 0, 0); D.setWinner(d, 0, 1, 1); D.setWinner(d, 1, 0, 0);

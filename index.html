@@ -31,7 +31,19 @@
     <label>Club / team <select id="clubCol"></select></label>
   </div>
   <fieldset><legend>Make a separate tie sheet for each</legend><div id="cats"></div></fieldset>
-  <label class="check"><input type="checkbox" id="separate" checked> Keep players from the same club apart in early rounds</label>
+  <div class="fields">
+    <label>Format <select id="format">
+      <option value="knockout">Knockout</option>
+      <option value="league">League (everyone plays everyone)</option>
+    </select></label>
+    <label class="league">Each pair plays <select id="legs">
+      <option value="1">Once</option>
+      <option value="2">Twice</option>
+    </select></label>
+    <label class="league">Points for a win <input type="number" id="winPoints" min="0" step="any" value="3"></label>
+    <label class="league">Points for a draw <input type="number" id="drawPoints" min="0" step="any" value="1"></label>
+  </div>
+  <label class="check" id="separateField"><input type="checkbox" id="separate" checked> Keep players from the same club apart in early rounds</label>
   <p id="summary"></p>
   <p id="warn"></p>
   <button id="generate" class="primary">Make random tie sheets</button>
@@ -43,7 +55,7 @@
     <button id="excel" class="primary">Download Excel</button>
     <button id="print">Print / save PDF</button>
     <button id="reshuffle">Draw again</button>
-    <span class="hint">Click a player to mark them as the winner. Click again to undo.</span>
+    <span class="hint" id="hint"></span>
   </div>
   <div id="sheets"></div>
 </section>

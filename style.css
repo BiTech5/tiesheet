@@ -40,6 +40,21 @@ legend { color:var(--soft); padding:0 6px; }
 .slot.lost { color:var(--soft); text-decoration:line-through; }
 .wire { position:absolute; border:solid #8a96a3; border-width:1px 1px 1px 0; }
 .wire.out { border-width:1px 0 0 0; }
+.fields + .check, fieldset + .fields { margin-bottom:16px; }
+.check { display:block; }
+.standings { border-collapse:collapse; font-size:13px; }
+.standings th, .standings td { padding:5px 10px; border:1px solid var(--line); text-align:right; }
+.standings th:nth-child(2), .standings td:nth-child(2) { text-align:left; min-width:160px; }
+.standings th { color:var(--soft); } .standings td:last-child { font-weight:700; }
+.standings small, .fixture small { color:var(--soft); }
+.standings + .meta { margin-top:6px; }
+.fixture-round { break-inside:avoid; max-width:760px; }
+.fixture-round h3 { font-size:14px; margin:14px 0 4px; }
+.fixture { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:13px; }
+.fixture span { flex:1; min-width:0; overflow-wrap:anywhere; }
+.fixture .no { flex:0 0 28px; color:var(--soft); }
+.fixture .home { text-align:right; }
+.fixture input { width:64px; padding:4px 6px !important; text-align:center; }
 @page { size:A4 portrait; margin:10mm; }
 @media print {
   body { padding:0; background:#fff; }
