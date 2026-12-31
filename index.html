@@ -4,7 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google-site-verification" content="76E548Qm8D43ORK49pAU2QKJK8MfcaPzHrp564la2Ig" />
-<title>Tie Sheet Maker</title>
+<title>Tie Sheet Maker: Free Knockout Bracket &amp; League Fixtures</title>
+<meta name="description" content="Turn an Excel player list into random knockout tie sheets or round robin league fixtures. Free, runs in your browser, and exports to Excel or PDF.">
+<link rel="canonical" href="https://bitech5.github.io/tiesheet/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tie Sheet Maker">
+<meta property="og:title" content="Tie Sheet Maker: Free Knockout Bracket &amp; League Fixtures">
+<meta property="og:description" content="Turn an Excel player list into random knockout tie sheets or round robin league fixtures. Free, runs in your browser, and exports to Excel or PDF.">
+<meta property="og:url" content="https://bitech5.github.io/tiesheet/">
+<meta property="og:image" content="https://bitech5.github.io/tiesheet/docs/screenshot.png">
+<meta property="og:image:width" content="1100">
+<meta property="og:image:height" content="1000">
+<meta property="og:image:alt" content="A knockout tie sheet for 13 players">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Tie Sheet Maker",
+  "url": "https://bitech5.github.io/tiesheet/",
+  "description": "Turn an Excel player list into random knockout tie sheets or round robin league fixtures. Free, runs in your browser, and exports to Excel or PDF.",
+  "image": "https://bitech5.github.io/tiesheet/docs/screenshot.png",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -59,6 +85,30 @@
     <span class="hint" id="hint"></span>
   </div>
   <div id="sheets"></div>
+</section>
+
+<section id="about">
+  <h2>Make tournament tie sheets from an Excel list</h2>
+  <p>Tie Sheet Maker turns a list of players or teams into a random tournament draw. Make a knockout bracket or round robin league fixtures, with a separate tie sheet for each category, such as gender or weight.</p>
+
+  <h2>How to make a tie sheet</h2>
+  <ol>
+    <li>Enter the tournament name and choose your Excel or CSV file. Only a player name column is required.</li>
+    <li>Check the detected columns, and tick the ones that need separate tie sheets.</li>
+    <li>Choose knockout or league, then make the random draw.</li>
+    <li>Click the winners or type the scores as matches finish.</li>
+    <li>Download the tie sheets as an Excel workbook, or print them or save them as a PDF.</li>
+  </ol>
+
+  <h2>Common questions</h2>
+  <h3>How are byes decided in a knockout draw?</h3>
+  <p>The bracket is the smallest power of two that fits all the players: 13 players need a bracket of 16, which leaves 3 byes. Byes are spread evenly across the bracket.</p>
+  <h3>Can players from the same club be kept apart?</h3>
+  <p>Yes. In a knockout, clubmates are placed as far apart as the numbers allow. They can still meet in the first round if one club has more players than there are first-round matches.</p>
+  <h3>How do league fixtures work?</h3>
+  <p>Everyone in a category plays everyone else, once or twice. You set the points for a win and a draw, and the standings update as you type scores.</p>
+  <h3>Is my player list uploaded?</h3>
+  <p>No. The file is read on your own device, and the last draw is saved only in your browser.</p>
 </section>
 
 <script src="lib/xlsx.full.min.js"></script>

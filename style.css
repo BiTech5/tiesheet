@@ -55,10 +55,14 @@ legend { color:var(--soft); padding:0 6px; }
 .fixture .no { flex:0 0 28px; color:var(--soft); }
 .fixture .home { text-align:right; }
 .fixture input { width:64px; padding:4px 6px !important; text-align:center; }
+#about { max-width:720px; margin-top:40px; }
+#about h2 { font-size:18px; margin:28px 0 6px; }
+#about h3 { font-size:15px; margin:16px 0 2px; }
+#about p { margin:0; } #about ol { margin:0; padding-left:22px; }
 @page { size:A4 portrait; margin:10mm; }
 @media print {
   body { padding:0; background:#fff; }
-  .top, #upload, #setup, .bar { display:none !important; }
+  .top, #upload, #setup, #about, .bar { display:none !important; }
   .sheet { border:0; padding:0; margin:0; border-radius:0; overflow:visible; break-after:page; }
   .sheet:last-child { break-after:auto; }
   .sheet, .slot { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
