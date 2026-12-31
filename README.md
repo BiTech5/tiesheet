@@ -1,3 +1,5 @@
+<img src="logo.svg" alt="Tie Sheet Maker logo" width="80">
+
 # Tie Sheet Maker
 
 Turn an Excel list of players into random knockout tie sheets (tournament brackets) or league fixtures, right in the browser.
@@ -87,6 +89,7 @@ Standings are ordered by points, then score difference, then total scored. Playe
 | `app.js`     | File upload, bracket display, printing and Excel export   |
 | `draw.js`    | Draw logic, league standings and column detection         |
 | `test.js`    | Tests for `draw.js`                                       |
+| `logo.svg`   | Logo and browser tab icon                                 |
 | `lib/`       | Bundled third-party libraries                             |
 
 ## Third-party libraries
