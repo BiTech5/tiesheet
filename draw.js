@@ -23,6 +23,7 @@
     if (players.length < 2) return players.slice();
     let size = 2;
     while (size < players.length) size *= 2;
+    if (players.some(p => p.seed)) return seededDraw(players, separateClubs, size);
 
     let order = shuffle(players);
     if (separateClubs) {
@@ -43,6 +44,45 @@
       return swap ? y.concat(x) : x.concat(y);
     };
     return fill(order, size);
+  }
+
+  /* Standard seeding: 1 and 2 can only meet in the final, 1-4 in the semi-finals, and so on,
+     and byes go to the highest places first. Everyone else is drawn at random into the rest. */
+  function seededDraw(players, separateClubs, size) {
+    let lines = [1];
+    while (lines.length < size) lines = lines.flatMap((l, i) => i % 2 ? [lines.length * 2 + 1 - l, l] : [l, lines.length * 2 + 1 - l]);
+    const seeds = shuffle(players.filter(p => p.seed)).sort((a, b) => a.seed - b.seed);
+    const slots = lines.map(l => seeds[l - 1] || null);
+    const open = lines.map((l, i) => i).filter(i => lines[i] > seeds.length && lines[i] <= players.length);
+    const rest = shuffle(players.filter(p => !p.seed)), club = p => p && p.club ? p.club.toLowerCase() : '';
+    if (!separateClubs) { shuffle(open).forEach((at, i) => { slots[at] = rest[i]; }); return slots; }
+
+    // Biggest clubs first, each player going as far from clubmates as possible.
+    const count = {}, homes = {};
+    players.forEach(p => { const c = club(p); if (c) count[c] = (count[c] || 0) + 1; });
+    slots.forEach((p, i) => { if (club(p)) (homes[club(p)] = homes[club(p)] || []).push(i); });
+    const order = shuffle(Object.keys(count)).sort((a, b) => count[b] - count[a]);
+    const clash = (a, b) => { let meet = 0; while (a !== b) { a >>= 1; b >>= 1; meet++; } return size ** 2 / 4 ** meet; };
+    for (const p of [...order.flatMap(c => rest.filter(q => club(q) === c)), ...rest.filter(q => !club(q))]) {
+      const mates = homes[club(p)] || [];
+      let best = Infinity, pick = 0;
+      shuffle(open.map((_, i) => i)).forEach(i => {
+        const cost = mates.reduce((s, m) => s + clash(m, open[i]), 0);
+        if (cost < best) { best = cost; pick = i; }
+      });
+      const at = open.splice(pick, 1)[0];
+      slots[at] = p;
+      if (club(p)) (homes[club(p)] = mates).push(at);
+    }
+    // Swap away any first-round clubmate match that is left, where a swap exists.
+    const same = (a, b) => !!club(a) && club(a) === club(b);
+    for (let i = 0; i < size; i++) {
+      if (!slots[i] || slots[i].seed || !same(slots[i], slots[i ^ 1])) continue;
+      const j = shuffle(slots.map((_, k) => k)).find(k => slots[k] && !slots[k].seed && (k >> 1) !== (i >> 1) &&
+        !same(slots[k], slots[i ^ 1]) && !same(slots[i], slots[k ^ 1]));
+      if (j !== undefined) [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+    return slots;
   }
 
   /* rounds[r][i] = {player, bye, from}; from = number of the match feeding it.
@@ -117,6 +157,30 @@
       a.player.name.localeCompare(b.player.name, undefined, { numeric: true }));
   }
 
+  function progress(d) {
+    if (d.format === 'league') return {
+      total: d.rounds.reduce((s, r) => s + r.matches.length, 0),
+      done: d.rounds.reduce((s, r, i) => s + r.matches.filter((_, m) => readScore(d.scores[i + '-' + m])).length, 0)
+    };
+    if (d.slots.length < 2) return { total: 0, done: 0 };
+    const { matches } = resolve(d);
+    return { total: matches.length, done: matches.filter(m => d.winners[m.round + '-' + m.index] !== undefined).length };
+  }
+  // [[first], [second], [third, ...]] once every match is decided, otherwise null.
+  function podium(d) {
+    const { total, done } = progress(d);
+    if (!total || done < total) return null;
+    if (d.format === 'league') {
+      const rows = standings(d), places = [[], [], []];
+      const level = (a, b) => a.points === b.points && a.diff === b.diff && a.scored === b.scored;
+      rows.forEach(r => { const place = rows.findIndex(x => level(x, r)); if (place < 3) places[place].push(r.player); });
+      return places;
+    }
+    const { rounds } = resolve(d), last = rounds.length - 1;
+    const losers = r => r < 0 ? [] : rounds[r].filter((s, k) => !s.bye && !rounds[r][k ^ 1].bye && d.winners[r + '-' + (k >> 1)] !== (k & 1)).map(s => s.player);
+    return [[rounds[last][0].player], losers(last - 1), losers(last - 2)];
+  }
+
   function roundName(slotsInRound) {
     return { 1: 'Winner', 2: 'Final', 4: 'Semi-final', 8: 'Quarter-final' }[slotsInRound] || 'Round of ' + slotsInRound;
   }
@@ -163,10 +227,11 @@
       const h = headers.find(h => records.filter(r => /\p{L}/u.test(r[h])).length > records.length / 2) || headers[0];
       if (h) name = [h];
     }
+    const seed = headers.find(h => /^seed(ing|ed)?( ?(no|number|#))?\.?$/i.test(h)) || '';
     const few = h => new Set(records.map(r => r[h])).size <= records.length / 3;
-    const cats = headers.filter(h => !name.includes(h) && h !== club &&
+    const cats = headers.filter(h => !name.includes(h) && h !== club && h !== seed &&
       (/categor|division|event|gender|^sex$|class|age ?group|weight ?group|^group$|^sheet$/i.test(h) || (/weight|age|belt/i.test(h) && few(h))));
-    return { name, club, cats };
+    return { name, club, seed, cats };
   }
   function buildEntries(records, cols) {
     const byCat = new Map(), seen = new Set(), duplicates = [];
@@ -175,10 +240,11 @@
       const name = cols.name.map(h => r[h]).filter(Boolean).join(' ');
       if (!name) { skipped++; continue; }
       const club = cols.club ? r[cols.club] || '' : '';
+      const seed = cols.seed && /^\d+$/.test(r[cols.seed]) ? +r[cols.seed] : 0;
       const cat = cols.cats.map(h => r[h]).filter(Boolean).join(' · ') || (cols.cats.length ? 'No category' : 'Draw');
       const key = cat.toLowerCase();
       if (!byCat.has(key)) byCat.set(key, { name: cat, players: [] });
-      byCat.get(key).players.push({ name, club });
+      byCat.get(key).players.push(seed ? { name, club, seed } : { name, club });
       const id = JSON.stringify([key, name.toLowerCase(), club.toLowerCase()]);
       if (seen.has(id)) duplicates.push(name + ' (' + cat + ')');
       seen.add(id);
@@ -187,6 +253,6 @@
     return { categories, skipped, duplicates };
   }
 
-  const api = { makeDraw, resolve, setWinner, makeLeague, readScore, standings, roundName, findHeader, toRecords, guessColumns, buildEntries, clean };
+  const api = { makeDraw, resolve, setWinner, makeLeague, readScore, standings, progress, podium, roundName, findHeader, toRecords, guessColumns, buildEntries, clean };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Draw = api;
 })(this);

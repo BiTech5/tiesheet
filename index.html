@@ -35,83 +35,153 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-view="start">
 <header class="top">
-  <h1><img src="logo.svg" alt="" width="40" height="40">Tie Sheet Maker</h1>
-  <input id="title" placeholder="Tournament name (printed on every sheet)" aria-label="Tournament name">
+  <p class="brand"><img src="logo.svg" alt="" width="36" height="36">Tie Sheet Maker</p>
+  <nav class="steps" aria-label="Steps">
+    <button type="button" data-go="start"><b>1</b> Players</button>
+    <button type="button" data-go="setup"><b>2</b> Settings</button>
+    <button type="button" data-go="sheets"><b>3</b> Tie sheets</button>
+  </nav>
+  <details class="menu" id="fileMenu">
+    <summary>Tournament</summary>
+    <div>
+      <button type="button" id="backup">Save backup file</button>
+      <button type="button" id="restore">Open backup file</button>
+      <button type="button" id="clear">Start new tournament</button>
+    </div>
+  </details>
+  <input type="file" id="restoreFile" accept=".json" hidden>
 </header>
+<p id="notice" role="status"></p>
 
-<section id="upload">
-  <label id="drop">
-    <strong>Choose an Excel file</strong>
-    <span>or drop it here (.xlsx, .xls, .csv)</span>
-    <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv,.ods">
-  </label>
-  <button id="template" class="link">Download a sample Excel file</button>
-  <p id="error" role="alert"></p>
-</section>
+<main>
+<div class="view" id="start">
+  <section class="hero">
+    <h1>Tournament tie sheets from your player list</h1>
+    <p class="lead">Add your players, choose knockout or league, and get a fair random draw that is ready to print.</p>
+    <div class="card" id="upload">
+      <div class="tabs" role="group" aria-label="How to add players">
+        <button type="button" id="tabFile" aria-pressed="true">Upload a file</button>
+        <button type="button" id="tabPaste" aria-pressed="false">Paste a list</button>
+      </div>
+      <div id="byFile">
+        <label id="drop">
+          <strong>Choose an Excel file</strong>
+          <span>or drop it here (.xlsx, .xls, .ods, .csv)</span>
+          <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv,.ods">
+        </label>
+      </div>
+      <div id="byPaste" hidden>
+        <label for="paste">One player per line. You can add a club, category and seed after commas, or paste cells copied from a spreadsheet.</label>
+        <textarea id="paste" rows="8" spellcheck="false" placeholder="Player 1, Valley Club, Under 18&#10;Player 2, Lakeside Club, Under 18"></textarea>
+        <button type="button" id="usePaste" class="primary">Use this list</button>
+      </div>
+      <p id="error" role="alert"></p>
+      <p class="aside"><button type="button" id="sample" class="link">Try it with sample players</button> <button type="button" id="template" class="link">Download a sample Excel file</button></p>
+    </div>
+    <p class="hint">Your player list stays on this device. Nothing is uploaded.</p>
+  </section>
+  <section id="about">
+    <h2>Make tournament tie sheets from an Excel list</h2>
+    <p>Tie Sheet Maker turns a list of players or teams into a random tournament draw. Make a knockout bracket or round robin league fixtures, with a separate tie sheet for each category, such as gender or weight.</p>
 
-<section id="setup" hidden>
-  <p id="fileinfo"></p>
-  <div class="fields">
-    <label id="sheetField">Sheet <select id="sheet"></select></label>
-    <label>Headings are in <select id="headerRow"></select></label>
-    <label>Player name <select id="nameCol"></select></label>
-    <label>Club / team <select id="clubCol"></select></label>
+    <h2>How to make a tie sheet</h2>
+    <ol>
+      <li>Add your players from an Excel or CSV file, or paste a list. Only player names are required.</li>
+      <li>Enter the tournament name, check the detected columns, and tick the ones that need separate tie sheets.</li>
+      <li>Choose knockout or league, then make the random draw.</li>
+      <li>Click the winners or type the scores as matches finish.</li>
+      <li>Download the tie sheets as an Excel workbook, or print them or save them as a PDF.</li>
+    </ol>
+
+    <h2>Common questions</h2>
+    <h3>How are byes decided in a knockout draw?</h3>
+    <p>The bracket is the smallest power of two that fits all the players: 13 players need a bracket of 16, which leaves 3 byes. Byes are spread evenly across the bracket.</p>
+    <h3>Can players from the same club be kept apart?</h3>
+    <p>Yes. In a knockout, clubmates are placed as far apart as the numbers allow. They can still meet in the first round if one club has more players than there are first-round matches.</p>
+    <h3>Can I seed players?</h3>
+    <p>Yes. Add a Seed column with 1 for the top seed, 2 for the next, and so on. Seeds 1 and 2 can only meet in the final, and byes go to the top seeds first.</p>
+    <h3>How do league fixtures work?</h3>
+    <p>Everyone in a category plays everyone else, once or twice. You set the points for a win and a draw, and the standings update as you type scores.</p>
+    <h3>Is my player list uploaded?</h3>
+    <p>No. The file is read on your own device, and the last draw is saved only in your browser. You can download a backup file to move it to another device.</p>
+  </section>
+</div>
+
+<div class="view" id="setup">
+  <div class="setup">
+    <div>
+      <h2>Settings</h2>
+      <p id="fileinfo" class="hint"></p>
+      <section class="card">
+        <h3>Tournament</h3>
+        <div class="fields">
+          <label>Tournament name <input id="title" maxlength="120" placeholder="Printed on every sheet"></label>
+          <label>Date and venue <input id="sub" maxlength="160" placeholder="Optional"></label>
+        </div>
+      </section>
+      <section class="card">
+        <h3>Columns in your list</h3>
+        <div class="fields">
+          <label id="sheetField">Sheet <select id="sheet"></select></label>
+          <label>Headings are in <select id="headerRow"></select></label>
+          <label>Player name <select id="nameCol"></select></label>
+          <label>Club / team <select id="clubCol"></select></label>
+          <label>Seed <select id="seedCol"></select></label>
+        </div>
+        <fieldset><legend>Make a separate tie sheet for each</legend><div id="cats"></div></fieldset>
+      </section>
+      <section class="card">
+        <h3>Format</h3>
+        <div class="choice">
+          <label><input type="radio" name="format" value="knockout" checked><span><strong>Knockout</strong>The loser is out and the winner moves on.</span></label>
+          <label><input type="radio" name="format" value="league"><span><strong>League</strong>Everyone plays everyone.</span></label>
+        </div>
+        <div class="fields league">
+          <label>Each pair plays <select id="legs"><option value="1">Once</option><option value="2">Twice</option></select></label>
+          <label>Points for a win <input type="number" id="winPoints" min="0" step="any" value="3"></label>
+          <label>Points for a draw <input type="number" id="drawPoints" min="0" step="any" value="1"></label>
+        </div>
+        <label class="check" id="separateField"><input type="checkbox" id="separate" checked> Keep players from the same club apart in early rounds</label>
+      </section>
+    </div>
+    <aside class="card" aria-label="Preview">
+      <h3 id="summary"></h3>
+      <p id="warn"></p>
+      <div id="preview"></div>
+      <button type="button" id="generate" class="primary">Make tie sheets</button>
+    </aside>
   </div>
-  <fieldset><legend>Make a separate tie sheet for each</legend><div id="cats"></div></fieldset>
-  <div class="fields">
-    <label>Format <select id="format">
-      <option value="knockout">Knockout</option>
-      <option value="league">League (everyone plays everyone)</option>
-    </select></label>
-    <label class="league">Each pair plays <select id="legs">
-      <option value="1">Once</option>
-      <option value="2">Twice</option>
-    </select></label>
-    <label class="league">Points for a win <input type="number" id="winPoints" min="0" step="any" value="3"></label>
-    <label class="league">Points for a draw <input type="number" id="drawPoints" min="0" step="any" value="1"></label>
+</div>
+
+<div class="view" id="work">
+  <div class="workspace">
+    <aside class="side">
+      <input type="search" id="find" placeholder="Find a player or category" aria-label="Find a player or category">
+      <nav id="list" aria-label="Tie sheets"></nav>
+    </aside>
+    <div class="main">
+      <div class="bar">
+        <div class="tabs" id="modes" role="group" aria-label="View">
+          <button type="button" data-mode="sheet">Tie sheet</button>
+          <button type="button" data-mode="matches">Match list</button>
+          <button type="button" data-mode="players">Players</button>
+        </div>
+        <button type="button" id="undo">Undo</button>
+        <button type="button" id="reshuffle">Draw again</button>
+        <details class="menu">
+          <summary>Print / PDF</summary>
+          <div><button type="button" id="print">Print this page</button><button type="button" id="printAll">Print all tie sheets</button></div>
+        </details>
+        <button type="button" id="excel" class="primary">Download Excel</button>
+      </div>
+      <p class="hint" id="hint"></p>
+      <div id="sheets"></div>
+    </div>
   </div>
-  <label class="check" id="separateField"><input type="checkbox" id="separate" checked> Keep players from the same club apart in early rounds</label>
-  <p id="summary"></p>
-  <p id="warn"></p>
-  <button id="generate" class="primary">Make random tie sheets</button>
-</section>
-
-<section id="result" hidden>
-  <div class="bar">
-    <select id="show" aria-label="Category"></select>
-    <button id="excel" class="primary">Download Excel</button>
-    <button id="print">Print / save PDF</button>
-    <button id="reshuffle">Draw again</button>
-    <span class="hint" id="hint"></span>
-  </div>
-  <div id="sheets"></div>
-</section>
-
-<section id="about">
-  <h2>Make tournament tie sheets from an Excel list</h2>
-  <p>Tie Sheet Maker turns a list of players or teams into a random tournament draw. Make a knockout bracket or round robin league fixtures, with a separate tie sheet for each category, such as gender or weight.</p>
-
-  <h2>How to make a tie sheet</h2>
-  <ol>
-    <li>Enter the tournament name and choose your Excel or CSV file. Only a player name column is required.</li>
-    <li>Check the detected columns, and tick the ones that need separate tie sheets.</li>
-    <li>Choose knockout or league, then make the random draw.</li>
-    <li>Click the winners or type the scores as matches finish.</li>
-    <li>Download the tie sheets as an Excel workbook, or print them or save them as a PDF.</li>
-  </ol>
-
-  <h2>Common questions</h2>
-  <h3>How are byes decided in a knockout draw?</h3>
-  <p>The bracket is the smallest power of two that fits all the players: 13 players need a bracket of 16, which leaves 3 byes. Byes are spread evenly across the bracket.</p>
-  <h3>Can players from the same club be kept apart?</h3>
-  <p>Yes. In a knockout, clubmates are placed as far apart as the numbers allow. They can still meet in the first round if one club has more players than there are first-round matches.</p>
-  <h3>How do league fixtures work?</h3>
-  <p>Everyone in a category plays everyone else, once or twice. You set the points for a win and a draw, and the standings update as you type scores.</p>
-  <h3>Is my player list uploaded?</h3>
-  <p>No. The file is read on your own device, and the last draw is saved only in your browser.</p>
-</section>
+</div>
+</main>
 
 <script src="lib/xlsx.full.min.js"></script>
 <script src="lib/exceljs.min.js"></script>

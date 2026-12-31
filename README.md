@@ -12,36 +12,47 @@ Turn an Excel list of players into random knockout tie sheets (tournament bracke
 
 ## Features
 
-- Reads `.xlsx`, `.xls`, `.xlsm`, `.ods` and `.csv` files.
-- Finds the heading row and guesses the name, club and category columns. You can change any of them.
-- Makes a separate tie sheet for each category, such as gender and weight.
-- Offers two formats: knockout, or league (round robin) where everyone in a category plays everyone else.
-- Shuffles players with the browser's cryptographic random number generator.
-- Knockout: can keep players from the same club apart in early rounds, spreads byes evenly, and moves a player on when you click them as the winner.
-- League: plays each pair once or twice, with your own points for a win and a draw, and updates the standings as you type scores.
-- Exports every tie sheet to one Excel workbook, or prints to paper or PDF.
-- Remembers the last draw in your browser.
+**Adding players**
 
-Your player list is never uploaded. The file is read on your own device, and the last draw is saved only in that browser's local storage.
+- Upload an `.xlsx`, `.xls`, `.xlsm`, `.ods` or `.csv` file, or paste a list.
+- The heading row and the name, club, seed and category columns are detected. You can change any of them.
+- Each category, such as gender and weight, gets its own tie sheet. A preview shows who is in each one before you draw.
+
+**Drawing**
+
+- Knockout, with optional seeding, evenly spread byes and clubmates kept apart in early rounds.
+- League (round robin), once or twice, with your own points for a win and a draw.
+- Players are shuffled with the browser's cryptographic random number generator.
+
+**Running the event**
+
+- Click winners in the bracket or the match list, or type league scores and watch the standings update.
+- See progress for every category, find any player, and undo mistakes.
+- Fix a name or club without changing the draw.
+- See first, second and third place for every category on the Results page.
+
+**Sharing and saving**
+
+- Export everything to one Excel workbook, or print one or all tie sheets to paper or PDF.
+- Work is saved in your browser as you go. Save a backup file to keep a copy or move to another device.
+
+Your player list is never uploaded. The file is read on your own device, and your tournament is saved only in that browser's local storage.
 
 ## How to use
 
-1. Open the [live site](https://bitech5.github.io/tiesheet/) and enter the tournament name.
-2. Choose your Excel file, or drop it on the page. Use **Download a sample Excel file** to see an example.
-3. Check the columns that were detected, and tick the ones that need separate tie sheets.
-4. Choose **Knockout** or **League**, then click **Make random tie sheets**.
-5. As matches finish, click the winners (knockout) or type the scores (league).
-6. Click **Download Excel** or **Print / save PDF**.
+1. **Players:** open the [live site](https://bitech5.github.io/tiesheet/) and upload a file, paste a list, or try the sample players.
+2. **Settings:** enter the tournament name, check the columns, choose **Knockout** or **League**, then click **Make tie sheets**.
+3. **Tie sheets:** record results as matches finish, then use **Download Excel** or **Print / PDF**.
 
-**Draw again** makes a new random draw for the category shown, or for all of them.
+**Draw again** makes a new random draw for the category shown, or for all of them. The **Tournament** menu saves and opens backup files.
 
 ### Example file
 
-| Player Name | Club          | Gender | Weight Category |
-| ----------- | ------------- | ------ | --------------- |
-| Player 1    | Valley Club   | Male   | -54 kg          |
-| Player 2    | Lakeside Club | Male   | -54 kg          |
-| Player 14   | Lakeside Club | Female | -46 kg          |
+| Player Name | Club          | Gender | Weight Category | Seed |
+| ----------- | ------------- | ------ | --------------- | ---- |
+| Player 1    | Valley Club   | Male   | -54 kg          | 1    |
+| Player 2    | Lakeside Club | Male   | -54 kg          | 2    |
+| Player 14   | Lakeside Club | Female | -46 kg          | 1    |
 
 Only a player name is required. For team events, a list of team names also works.
 
@@ -64,13 +75,15 @@ The draw logic has no browser dependencies, so it can be tested with [Node.js](h
 node test.js
 ```
 
-The tests cover draws of 2 to 130 players, club separation, bye fairness, league fixtures and standings, changing results and reading player lists.
+The tests cover draws of 2 to 130 players, seeding, club separation, bye fairness, league fixtures and standings, changing results and reading player lists.
 
 ## How the knockout draw works
 
 1. The bracket size is the smallest power of two that fits all the players. Empty places become byes.
 2. Players are shuffled. If clubs are kept apart, they are then grouped by club, with the clubs in random order.
 3. Players are dealt alternately into the two halves of the bracket, then into quarters, and so on. This places clubmates as far apart as the numbers allow and spreads the byes evenly.
+
+If any player has a seed, standard seeding is used instead: seeds 1 and 2 can only meet in the final, the top four only from the semi-finals, and byes go to the top seeds first. Everyone else is drawn at random into the remaining places.
 
 Clubmates can still meet in the first round if one club has more players than there are first-round matches.
 

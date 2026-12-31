@@ -52,7 +52,7 @@ assert.equal(D.resolve(d).rounds[2][0].player, null);
 let g = [['City Open 2026'], [], ['S.N.', 'Player Name', 'Club', 'Gender', 'Weight'], [1, ' Asha  Rai', 'A', 'F', '-46'], [], [2, '', 'B', 'F', '-46'], [3, 'Asha Rai', 'a', 'F', '-46'], [4, 'Bo', 'B', 'M', '-50'], [5, 'Cy', 'B', 'M', '-50'], [6, 'Di', 'B', 'M', '-50']];
 assert.equal(D.findHeader(g), 2);
 let t = D.toRecords(g, 2), c = D.guessColumns(t.headers, t.records);
-assert.deepEqual(c, { name: ['Player Name'], club: 'Club', cats: ['Gender', 'Weight'] });
+assert.deepEqual(c, { name: ['Player Name'], club: 'Club', seed: '', cats: ['Gender', 'Weight'] });
 let e = D.buildEntries(t.records, c);
 assert.deepEqual([e.categories.length, e.skipped, e.duplicates.length], [2, 1, 1]);
 g = [['Ram'], ['Sita'], ['Hari']]; assert.equal(D.findHeader(g), -1);
@@ -60,4 +60,31 @@ t = D.toRecords(g, -1); assert.equal(D.buildEntries(t.records, D.guessColumns(t.
 t = D.toRecords([['First Name', 'Last Name', 'Team Name'], ['A', 'B', 'X']], 0);
 assert.deepEqual(D.guessColumns(t.headers, t.records).name, ['First Name', 'Last Name']);
 t = D.toRecords([['Team Name'], ['X'], ['Y']], 0); assert.deepEqual(D.guessColumns(t.headers, t.records).name, ['Team Name']);
+// Seeded draws: everyone placed once, seeds kept apart, byes to the top seeds, clubmates apart in round one.
+for (let n = 2; n <= 70; n++) for (let t = 0; t < 30; t++) {
+  const k = 1 + t % Math.min(n, 8);
+  const ps = Array.from({ length: n }, (_, i) => Object.assign({ name: 'P' + i, club: 'C' + (t % 2 ? i % 5 : Math.floor(Math.random() ** 2 * 6)) }, i < k ? { seed: (i + 1) * 2 } : {}));
+  const s = D.makeDraw(ps, t % 3 !== 0), M = s.length / 2, at = ps.map(p => s.indexOf(p));
+  assert.equal(new Set(s.filter(Boolean)).size, n); assert.equal(s.filter(Boolean).length, n);
+  for (let m = 0; m < M; m++) assert(s[2 * m] || s[2 * m + 1], 'bye v bye');
+  for (let group = 2; group <= k; group *= 2) {
+    const part = s.length / group;
+    assert.equal(new Set(at.slice(0, group).map(x => Math.floor(x / part))).size, group, 'seeds meet too early');
+  }
+  for (let i = 0; i < Math.min(k, s.length - n); i++) assert.equal(s[at[i] ^ 1], null, 'seed ' + (i + 1) + ' should have a bye');
+  if (t % 3 !== 0 && t % 2 && n >= 10) for (let m = 0; m < M; m++) { const a = s[2 * m], b = s[2 * m + 1]; assert(!a || !b || a.club !== b.club, 'clubmates meet'); }
+}
+{ // Progress and final places.
+  const [A, B, C] = ['A', 'B', 'C'].map(name => ({ name }));
+  const k = { players: [A, B, C], slots: [A, null, B, C], winners: { '0-1': 0 } };
+  assert.deepEqual(D.progress(k), { total: 2, done: 1 }); assert.equal(D.podium(k), null);
+  D.setWinner(k, 1, 0, 1); assert.deepEqual(D.podium(k), [[B], [A], [C]]);
+  const l = { format: 'league', players: [A, B, C], winPoints: 3, drawPoints: 1, rounds: [{ matches: [[0, 1]] }, { matches: [[1, 2]] }, { matches: [[0, 2]] }], scores: { '0-0': ['1', '1'], '1-0': ['2', '0'] } };
+  assert.equal(D.podium(l), null); l.scores['2-0'] = ['2', '0'];
+  assert.deepEqual(D.podium(l), [[A, B], [], [C]]);
+  const g = D.guessColumns(['Name', 'Club', 'Seed', 'Gender'], [{ Name: 'A', Club: 'X', Seed: '1', Gender: 'M' }]);
+  assert.equal(g.seed, 'Seed'); assert.deepEqual(g.cats, ['Gender']);
+  const e = D.buildEntries([{ n: 'A', s: '2' }, { n: 'B', s: 'x' }], { name: ['n'], club: '', seed: 's', cats: [] });
+  assert.deepEqual(e.categories[0].players, [{ name: 'A', club: '', seed: 2 }, { name: 'B', club: '' }]);
+}
 console.log('all tests passed');
